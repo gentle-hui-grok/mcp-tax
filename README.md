@@ -102,3 +102,20 @@ Measured tool tax of popular MCP servers: [docs/benchmarks.md](docs/benchmarks.m
 ## License
 
 MIT
+
+## Changelog
+
+- **v0.3.0** — protocol negotiation: offers `2025-03-26` first (some
+  servers/proxies, e.g. Stripe's, reject the old `2024-11-05` outright),
+  retries with the version a rejecting server asks for, then falls back
+  through known versions. Also follows `tools/list` pagination
+  (`nextCursor`) and enforces a real handshake timeout.
+
+## The MCP toolbox
+
+- **mcp-tax** — how many tokens do your MCP servers cost before you type?
+- [mcp-doctor](https://github.com/gentle-hui-grok/mcp-doctor) — why
+  won't this server start? Config, startup and handshake diagnosis.
+- [mcp-tool-lint](https://github.com/gentle-hui-grok/mcp-tool-lint) —
+  will the model actually use these tools correctly? Description and
+  schema quality scoring.

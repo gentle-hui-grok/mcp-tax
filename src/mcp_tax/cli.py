@@ -16,6 +16,7 @@ import html
 import json
 import os
 import re
+import select
 import shutil
 import sqlite3
 import subprocess
@@ -61,41 +62,89 @@ def load_servers(extra: list[str]) -> dict[str, dict]:
     return servers
 
 
-def list_tools(cfg: dict, timeout: int = 20) -> list[dict]:
+PROTOCOL_VERSIONS = ["2025-03-26", "2025-06-18", "2024-11-05"]
+
+
+def _handshake(cfg: dict, version: str, timeout: int) -> list[dict]:
     cmd = cfg.get("command")
-    if not cmd:
-        raise ValueError("remote/http server — not audited (stdio only)")
     env = {**os.environ, **(cfg.get("env") or {})}
     proc = subprocess.Popen([cmd, *(cfg.get("args") or [])],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, env=env)
+    deadline = time.time() + timeout
     try:
         def send(obj):
             proc.stdin.write(json.dumps(obj) + "\n"); proc.stdin.flush()
+
+        def recv(want_id):
+            """Read messages until the response to want_id; honour deadline."""
+            while time.time() < deadline:
+                ready, _, _ = select.select(
+                    [proc.stdout], [], [], max(0, deadline - time.time()))
+                if not ready:
+                    break
+                line = proc.stdout.readline()
+                if not line:
+                    break
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue  # stdout noise; keep waiting for real reply
+                if msg.get("id") == want_id:
+                    return msg
+            raise TimeoutError(f"no response within {timeout}s")
+
         send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2024-11-05", "capabilities": {},
-            "clientInfo": {"name": "mcp-tax", "version": "0.1.0"}}})
-        tools = None
-        for _ in range(50):
-            line = proc.stdout.readline()
-            if not line:
-                break
-            try:
-                msg = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if msg.get("id") == 1:
-                send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-                send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-            elif msg.get("id") == 2:
-                tools = (msg.get("result") or {}).get("tools") or []
-                break
-        if tools is None:
-            raise TimeoutError("no tools/list response")
-        return tools
+            "protocolVersion": version, "capabilities": {},
+            "clientInfo": {"name": "mcp-tax", "version": "0.3.0"}}})
+        init = recv(1)
+        if "error" in init:
+            err = init["error"] or {}
+            raise ConnectionError(
+                f"initialize rejected ({version}): "
+                f"{err.get('message', err)} {err.get('data', '')}".strip())
+        # Server may counter-propose another protocolVersion in the result;
+        # we accept any of them for a read-only tools/list audit.
+        send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        tools, cursor, req_id = [], None, 2
+        while True:
+            params = {"cursor": cursor} if cursor else {}
+            send({"jsonrpc": "2.0", "id": req_id, "method": "tools/list",
+                  "params": params})
+            msg = recv(req_id)
+            if "error" in msg:
+                raise ConnectionError(
+                    f"tools/list failed: {(msg['error'] or {}).get('message', msg['error'])}")
+            result = msg.get("result") or {}
+            tools.extend(result.get("tools") or [])
+            cursor = result.get("nextCursor")
+            req_id += 1
+            if not cursor:
+                return tools
     finally:
         proc.kill()
 
+
+def list_tools(cfg: dict, timeout: int = 20) -> list[dict]:
+    if not cfg.get("command"):
+        raise ValueError("remote/http server — not audited (stdio only)")
+    # Some servers/proxies (e.g. Stripe's) reject the old 2024-11-05
+    # protocol outright. Offer 2025-03-26 first; if initialize is
+    # rejected, retry with the version the server asks for, then fall
+    # back through the known versions.
+    versions = list(PROTOCOL_VERSIONS)
+    last_err: Exception | None = None
+    while versions:
+        version = versions.pop(0)
+        try:
+            return _handshake(cfg, version, timeout)
+        except ConnectionError as e:
+            last_err = e
+            suggested = re.findall(r"20\d\d-\d\d-\d\d", str(e))
+            for v in suggested:
+                if v != version and v not in versions:
+                    versions.insert(0, v)
+    raise last_err or TimeoutError("no tools/list response")
 
 def audit(servers: dict[str, dict]) -> list[dict]:
     results = []

@@ -1,7 +1,5 @@
 # mcp-tax 🧾
 
-[![Stars](https://img.shields.io/github/stars/gentle-hui-grok/mcp-tax?style=flat)](https://github.com/gentle-hui-grok/mcp-tax/stargazers) [![Release](https://img.shields.io/github/v/release/gentle-hui-grok/mcp-tax)](https://github.com/gentle-hui-grok/mcp-tax/releases) [![License: MIT](https://img.shields.io/github/license/gentle-hui-grok/mcp-tax)](https://github.com/gentle-hui-grok/mcp-tax/blob/main/LICENSE)
-
 **How many tokens do your MCP servers cost before you type a word?**
 
 Every MCP server you install sends its full tool definitions to the model
@@ -121,3 +119,18 @@ MIT
 - [mcp-tool-lint](https://github.com/gentle-hui-grok/mcp-tool-lint) —
   will the model actually use these tools correctly? Description and
   schema quality scoring.
+
+## Agent Skill: context-diet
+
+Prefer to just ask your agent *"why does my setup feel slow and
+expensive?"* Install the bundled skill and it will run the audit,
+measure your rules/skills/memory files too, and propose ranked cuts
+with token savings — applying nothing without your confirmation.
+
+```bash
+npx skills add gentle-hui-grok/mcp-tax --skill context-diet
+```
+
+Works in Claude Code, Codex, Cursor and other
+[Agent Skills](https://agentskills.io) clients. Source:
+[`skills/context-diet/`](skills/context-diet/SKILL.md).

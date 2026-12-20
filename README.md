@@ -1,5 +1,7 @@
 # mcp-tax 🧾
 
+[![Stars](https://img.shields.io/github/stars/gentle-hui-grok/mcp-tax?style=flat)](https://github.com/gentle-hui-grok/mcp-tax/stargazers) [![Release](https://img.shields.io/github/v/release/gentle-hui-grok/mcp-tax)](https://github.com/gentle-hui-grok/mcp-tax/releases) [![License: MIT](https://img.shields.io/github/license/gentle-hui-grok/mcp-tax)](https://github.com/gentle-hui-grok/mcp-tax/blob/main/LICENSE)
+
 **How many tokens do your MCP servers cost before you type a word?**
 
 Every MCP server you install sends its full tool definitions to the model

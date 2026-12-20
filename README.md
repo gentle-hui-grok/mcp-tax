@@ -35,6 +35,32 @@ per-project), **Claude Desktop**, **Cursor** (`~/.cursor/mcp.json`),
 **VS Code** (`.vscode/mcp.json`), and project-local `.mcp.json`.
 Or point it anywhere: `mcp-tax --config path/to/mcp.json`
 
+## Unused tools: you pay for 46 tools, you used 3
+
+```bash
+uvx mcp-tax --unused --fix
+```
+
+`--unused` cross-checks your **Claude Code, Codex and Cursor session
+logs** against every server's `tools/list`: which tools did you actually
+call in the last 30 days, and which ones just eat window?
+
+```
+UNUSED TOOLS  (scanned claude-code (128 session files); last 30 days)
+github                       used 3/46 tools   unused tax 9,412 tokens
+    ✗ delete_repository                     210  never called
+    … and 41 more
+
+You pay 19,917 tokens; 12,305 (6.2% of window) are tools you never
+called in 30 days.
+```
+
+`--fix` prints copy-paste config fixes (deny lists for partially-used
+servers, removal for fully-unused ones) and changes nothing.
+`--fix --apply` removes fully-unused servers from your config files —
+only after writing a timestamped `.bak` backup, and never touches
+partially-used servers.
+
 ## Options
 
 | Flag | What |
@@ -45,6 +71,10 @@ Or point it anywhere: `mcp-tax --config path/to/mcp.json`
 | `--json` | machine-readable output |
 | `--html report.html` | shareable HTML report |
 | `--fail-over 8000` | CI gate: exit 2 if tax exceeds budget |
+| `--unused` | tools you pay for but never call (session logs) |
+| `--days 90` | session-log lookback for `--unused` |
+| `--fix` | copy-paste config fixes (changes nothing) |
+| `--apply` | with `--fix`: remove fully-unused servers, with backup |
 
 Token counts use `tiktoken` (o200k) if installed, else a chars/4 estimate.
 Stdio servers only for now; remote HTTP servers are listed as skipped.
@@ -56,13 +86,18 @@ either way — and in clients without tool-search/deferred loading, you pay
 full price every turn. Know your tax, drop or scope the heavy servers
 (many support toolset flags), keep the window for your actual work.
 
+## Benchmarks
+
+Measured tool tax of popular MCP servers: [docs/benchmarks.md](docs/benchmarks.md)
+
 ## Roadmap
 
+- [x] Unused-tool detection from session logs ("you pay for 46 tools,
+      you used 3 this month")
+- [x] `--fix` suggestions with optional `--apply` (backup first)
 - [ ] Remote HTTP MCP servers
-- [ ] Unused-tool detection from Claude Code / Cursor session logs
-      ("you pay for 46 tools, you used 3 this month")
-- [ ] `--fix` suggestions: toolset scoping flags per known server
-- [ ] Leaderboard of popular servers' tax
+- [ ] Toolset scoping flags per known server in `--fix`
+- [ ] Leaderboard website of popular servers' tax
 
 ## License
 
